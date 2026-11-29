@@ -15,8 +15,9 @@ CL_RU = [
      tiles(['globe', 'Браузер', 'Сайт claude.ai — ничего не нужно устанавливать'], ['laptop', 'Компьютер', 'Приложение для Windows и macOS'], ['phone', 'Телефон', 'Приложение для iPhone и Android']),
      info('Аккаунт один: чаты и проекты видны везде — начали на компьютере, продолжили в телефоне.', 'bulb'),
      h('Бесплатно или платно'),
-     p('Для старта хватит бесплатного тарифа <b>Free</b>: чат, файлы, проекты и скиллы. Платный <b>Pro</b> даёт больше сообщений в день и дополнительные возможности в приложении для компьютера.'),
-     warn('На бесплатном тарифе есть лимит сообщений. Закончился — Claude подскажет, когда можно продолжить.')),
+     p('Для курса хватит бесплатного тарифа <b>Free</b>: чат, файлы, скиллы, коннекторы и до 5 проектов. <b>Pro</b> стоит 20 $ в месяц (17 $ при оплате за год) и даёт в 5+ раз больше сообщений.'),
+     warn('На бесплатном тарифе есть лимит сообщений, он обновляется каждые 5 часов. Закончился — подождите или перейдите на Pro.'),
+     dl('https://claude.com/pricing', 'Все тарифы на сайте Claude', False)),
   lv('signup', 'Установка и вход', 'key', 'Регистрация и вход',
      h('Регистрация: 3 шага'),
      p('Откройте <a href="https://claude.ai" target="_blank" rel="noopener"><b>claude.ai</b></a> и нажмите «Sign up» или «Try Claude».'),
@@ -119,8 +120,9 @@ CL_KK = [
      tiles(['globe', 'Браузер', 'claude.ai сайты — ештеңе орнатудың қажеті жоқ'], ['laptop', 'Компьютер', 'Windows және macOS қосымшасы'], ['phone', 'Телефон', 'iPhone және Android қосымшасы']),
      info('Аккаунт біреу: чаттар мен жобалар барлық жерде көрінеді — компьютерде бастап, телефонда жалғастырасыз.', 'bulb'),
      h('Тегін бе, ақылы ма'),
-     p('Бастау үшін тегін <b>Free</b> тарифі жеткілікті: чат, файлдар, жобалар және скиллдер. Ақылы <b>Pro</b> күніне көбірек хабарлама және компьютер қосымшасында қосымша мүмкіндіктер береді.'),
-     warn('Тегін тарифте хабарлама лимиті бар. Бітсе — Claude қашан жалғастыруға болатынын айтады.')),
+     p('Курсқа тегін <b>Free</b> тарифі жеткілікті: чат, файлдар, скиллдер, коннекторлар және 5 жобаға дейін. <b>Pro</b> айына 20 $ тұрады (жылдық төлемде 17 $) және 5+ есе көп хабарлама береді.'),
+     warn('Тегін тарифте хабарлама лимиті бар, ол әр 5 сағат сайын жаңарады. Бітсе — күтіңіз немесе Pro-ға өтіңіз.'),
+     dl('https://claude.com/pricing', 'Claude сайтындағы барлық тарифтер', False)),
   lv('signup', 'Орнату және кіру', 'key', 'Тіркелу және кіру',
      h('Тіркелу: 3 қадам'),
      p('<a href="https://claude.ai" target="_blank" rel="noopener"><b>claude.ai</b></a> сайтын ашып, «Sign up» немесе «Try Claude» басыңыз.'),
@@ -260,7 +262,7 @@ ART = {
   'start': {0: 'welcome', 2: 'logo-rule', 3: 'logo-no-ai'},
   'formula': {0: 'prompt-what', 1: 'weak-strong', 3: 'f-role', 4: 'f-task', 5: 'f-ctx', 6: 'f-ref', 7: 'f-fmt', 8: 'f-ban', 9: 'last-line', 10: 'template'},
   'refs': {0: 'ref-what', 1: 'ref-tech', 3: 'reverse1', 4: 'reverse2'},
-  'what': {0: SH + 'claude-hero.jpg', 2: 'plans'},
+  'what': {0: SH + 'claude-hero.jpg', 2: 'plans-{lang}'},
   'signup': {0: 'signup', 1: 'phone-verify', 2: 'mail-spam'},
   'desktop': {0: 'desktop-app', 2: 'install'},
   'mobile': {0: 'mobile'},
@@ -281,7 +283,7 @@ ART = {
   'c4': {0: 'img-prompt', 1: 'img-logo', 2: 'reels-ideas', 3: 'reels-script'},
   'brand': {0: 'brand-skill', 1: 'brand-test'},
 }
-def decorate(levels):
+def decorate(levels, lang):
     for lev in levels:
         m = ART.get(lev['id'], {})
         out, idx, cur = [], -1, []
@@ -294,14 +296,15 @@ def decorate(levels):
         for i, sc in enumerate(screens):
             art = m.get(i)
             if art:
+                art = art.replace('{lang}', lang)
                 src = art if art.startswith('/') else IL + art + '.svg'
                 sc[:] = [b for b in sc if not (b['t'] == 'img' and b['src'].startswith('/brand/'))]
                 pos = next((k + 1 for k, b in enumerate(sc) if b['t'] == 'p'), 1)
                 sc.insert(pos, {"t": "img", "src": src, "cap": ""})
             out += sc
         lev['blocks'] = out
-for G in (N1_RU, N1_KK, N2_RU, N2_KK, N3_RU, N3_KK):
-    decorate(G['levels'])
+for G, lg in ((N1_RU, 'ru'), (N1_KK, 'kk'), (N2_RU, 'ru'), (N2_KK, 'kk'), (N3_RU, 'ru'), (N3_KK, 'kk')):
+    decorate(G['levels'], lg)
 
 for a, b in [(N1_RU, N1_KK), (N2_RU, N2_KK), (N3_RU, N3_KK)]:
     assert len(a['levels']) == len(b['levels'])

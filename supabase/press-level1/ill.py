@@ -241,7 +241,7 @@ add('reverse2', svg(card(60, 60, 150, 180, WHITE, 16)
 # ---------------------------------------------------------------- занятие 2: Claude
 add('devices', svg(browser(40, 60, 200, 150, bars(60, 100, 160, 4, 18)) + laptop(270, 70, 190, bars(290, 100, 140, 3, 16))
     + phone(500, 40, 110, 210, bars(520, 80, 70, 5, 16))))
-add('plans', svg(card(110, 40, 190, 220, WHITE, 18) + f'<rect x="130" y="62" width="70" height="14" rx="7" fill="{TEAL}"/>'
+_unused_plans = (svg(card(110, 40, 190, 220, WHITE, 18) + f'<rect x="130" y="62" width="70" height="14" rx="7" fill="{TEAL}"/>'
     + ''.join(check(146, 110 + i * 34, 10) + bars(166, 106 + i * 34, 100, 1) for i in range(4))
     + card(340, 30, 200, 240, 'url(#gb)', 18) + f'<rect x="362" y="54" width="70" height="14" rx="7" fill="{AMB}"/>'
     + ''.join(check(378, 102 + i * 34, 10, '#fff') + bars(398, 98 + i * 34, 110, 1, 0, '#C9D4FF') for i in range(5))))
@@ -389,3 +389,38 @@ add('brand-test', svg(bubble(60, 90, 200, 70, WHITE, 'left') + bars(80, 112, 150
 for k, v in ILL.items():
     (OUT / f'{k}.svg').write_text(v, encoding='utf-8')
 print(len(ILL), 'illustrations ->', OUT)
+
+# ---------------------------------------------------------------- тарифы (с текстом — отдельно RU и KZ)
+# Цены: claude.com/pricing, ноябрь 2026, без налогов.
+def plans_table(lang):
+    T = {'ru': dict(m='/мес', y='17 $ при оплате за год', f=['Чат, файлы, скиллы', 'До 5 проектов', 'Коннекторы', 'Лимит обновляется каждые 5 ч'],
+                    p=['В 5+ раз больше сообщений', 'Проекты без ограничений', 'Claude в Chrome', 'Больше моделей'],
+                    mx=['В 5 раз больше сообщений, чем Pro', 'Приоритет в часы пик'], u=['В 10 раз больше Pro за неделю', 'Без 5-часового лимита'],
+                    free='Бесплатно', rec='Хватит для курса', src='Источник: claude.com/pricing · цены без налогов · ноябрь 2026'),
+         'kk': dict(m='/ай', y='жылдық төлемде 17 $', f=['Чат, файлдар, скиллдер', '5 жобаға дейін', 'Коннекторлар', 'Лимит әр 5 сағатта жаңарады'],
+                    p=['5+ есе көп хабарлама', 'Жобалар шектеусіз', 'Chrome-дағы Claude', 'Көбірек модель'],
+                    mx=['Pro-дан 5 есе көп', 'Қарбалас уақытта басымдық'], u=['Аптасына Pro-дан 10 есе көп', '5 сағаттық лимитсіз'],
+                    free='Тегін', rec='Курсқа жеткілікті', src='Дереккөз: claude.com/pricing · салықсыз бағалар · 2026 ж. қараша')}[lang]
+    F = 'font-family="Inter,Segoe UI,Arial,sans-serif"'
+    def col(x, y, w, h, name, price, per, sub, items, fill, txt, accent, badge=None):
+        o = card(x, y, w, h, fill, 18)
+        o += f'<text x="{x+20}" y="{y+34}" {F} font-size="18" font-weight="800" fill="{txt}">{name}</text>'
+        if badge:
+            o += f'<rect x="{x+w-150}" y="{y+16}" width="134" height="24" rx="12" fill="{accent}"/><text x="{x+w-83}" y="{y+32.5}" text-anchor="middle" {F} font-size="11.5" font-weight="700" fill="#fff">{badge}</text>'
+        o += f'<text x="{x+20}" y="{y+72}" {F} font-size="32" font-weight="800" fill="{txt}">{price}<tspan font-size="15" font-weight="600" dx="4">{per}</tspan></text>'
+        if sub:
+            o += f'<text x="{x+20}" y="{y+92}" {F} font-size="11.5" fill="{txt}" opacity=".8">{sub}</text>'
+        for k, it in enumerate(items):
+            yy = y + 116 + k * 21
+            o += check(x + 28, yy - 4, 7.5, accent if fill == WHITE else '#fff', '#fff' if fill == WHITE else accent)
+            o += f'<text x="{x+44}" y="{yy}" {F} font-size="12.5" fill="{txt}">{it}</text>'
+        return o
+    b = col(20, 20, 292, 196, 'Free', '0 $', '', T['free'], T['f'], WHITE, NAVY, TEAL, T['rec'])
+    b += col(328, 20, 292, 196, 'Pro', '20 $', T['m'], T['y'], T['p'], 'url(#gb)', '#fff', AMB)
+    b += col(20, 232, 292, 150, 'Max', '100 $', T['m'], '', T['mx'], WHITE, NAVY, VIO)
+    b += col(328, 232, 292, 150, 'Ultra', '200 $', T['m'], '', T['u'], WHITE, NAVY, PINK)
+    b += f'<text x="320" y="408" text-anchor="middle" {F} font-size="11.5" fill="#6B76A8">{T["src"]}</text>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 424" width="640" height="424">{DEFS}'
+            f'<rect width="640" height="424" rx="22" fill="{BG}"/>{b}</svg>')
+for lang in ('ru', 'kk'):
+    (OUT / f'plans-{lang}.svg').write_text(plans_table(lang), encoding='utf-8')

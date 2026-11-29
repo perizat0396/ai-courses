@@ -254,6 +254,55 @@ for G in (N2_RU, N2_KK):
         if lev['id'] == 'claude':
             lev['title'] = 'Главный экран и первый промт' if G is N2_RU else 'Басты экран және алғашқы промт'
 
+# ---------------------------------------------------------------- графика на каждом экране
+IL = '/lessons/press/'
+ART = {
+  'start': {0: 'welcome', 2: 'logo-rule', 3: 'logo-no-ai'},
+  'formula': {0: 'prompt-what', 1: 'weak-strong', 3: 'f-role', 4: 'f-task', 5: 'f-ctx', 6: 'f-ref', 7: 'f-fmt', 8: 'f-ban', 9: 'last-line', 10: 'template'},
+  'refs': {0: 'ref-what', 1: 'ref-tech', 3: 'reverse1', 4: 'reverse2'},
+  'what': {0: SH + 'claude-hero.jpg', 2: 'plans'},
+  'signup': {0: 'signup', 1: 'phone-verify', 2: 'mail-spam'},
+  'desktop': {0: 'desktop-app', 2: 'install'},
+  'mobile': {0: 'mobile'},
+  'claude': {1: 'send', 2: 'fix'},
+  'files': {1: 'screenshot', 2: 'privacy'},
+  'project': {0: 'project', 3: 'in-project'},
+  'settings': {0: 'file-create'},
+  'skillsrc': {0: 'skill-what', 1: 'builtin', 2: 'skills-official', 3: 'skills-course', 4: 'skill-danger'},
+  'skillup': {0: 'skill-before', 1: 'skill-upload', 2: 'skill-use'},
+  'conn': {0: 'connector', 3: 'conn-security'},
+  'connlist': {1: 'try-drive', 2: 'try-canva'},
+  'done': {0: 'first-prompt', 1: 'variants-pick'},
+  'duo': {0: 'duo', 2: 'duo-prompt', 3: 'duo-editor', 4: 'check-facts'},
+  'hacks': {0: 'project', 1: 'questions', 2: 'variants-pick', 3: 'one-to-many', 4: 'voice', 5: 'screenshot', 6: 'critic', 7: 'carousel', 8: 'library', 9: 'fix'},
+  'c1': {0: 'post-ig', 1: 'reverse2'},
+  'c2': {0: 'pyramid', 1: 'news-site'},
+  'c3': {1: 'three-platforms'},
+  'c4': {0: 'img-prompt', 1: 'img-logo', 2: 'reels-ideas', 3: 'reels-script'},
+  'brand': {0: 'brand-skill', 1: 'brand-test'},
+}
+def decorate(levels):
+    for lev in levels:
+        m = ART.get(lev['id'], {})
+        out, idx, cur = [], -1, []
+        screens = []
+        for b in lev['blocks']:
+            if b['t'] == 'h':
+                cur = [b]; screens.append(cur)
+            else:
+                cur.append(b)
+        for i, sc in enumerate(screens):
+            art = m.get(i)
+            if art:
+                src = art if art.startswith('/') else IL + art + '.svg'
+                sc[:] = [b for b in sc if not (b['t'] == 'img' and b['src'].startswith('/brand/'))]
+                pos = next((k + 1 for k, b in enumerate(sc) if b['t'] == 'p'), 1)
+                sc.insert(pos, {"t": "img", "src": src, "cap": ""})
+            out += sc
+        lev['blocks'] = out
+for G in (N1_RU, N1_KK, N2_RU, N2_KK, N3_RU, N3_KK):
+    decorate(G['levels'])
+
 for a, b in [(N1_RU, N1_KK), (N2_RU, N2_KK), (N3_RU, N3_KK)]:
     assert len(a['levels']) == len(b['levels'])
     for x, y in zip(a['levels'], b['levels']):

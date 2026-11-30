@@ -68,15 +68,18 @@ export async function POST(req: Request) {
       [{ role: 'user', text: `Ответ студента:\n\n${(sub.body || '(текста нет)').slice(0, 8000)}` }],
       { kind: 'review', files, json: true },
     );
-    const json = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { status?: string; feedback?: string; reason?: string };
+    const json = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { status?: string; feedback?: string; improve_prompt?: string; reason?: string };
     const status = json.status === 'accepted' ? 'accepted' : json.status === 'needs_work' ? 'needs_work' : null;
     const feedback = (json.feedback || '').trim();
     if (!status || !feedback) throw new Error('bad AI answer');
+    const improve = (json.improve_prompt || '').trim();
+    const PROMPT_HEAD = { ru: 'Промпт для улучшения (скопируйте в ChatGPT):', kk: 'Жақсартуға арналған промпт (ChatGPT-ке көшіріңіз):' };
+    const full = feedback + (improve ? `\n\n${PROMPT_HEAD[lang]}\n${improve}` : '') + NOTE[lang];
 
     // Обновляем, только если работа всё ещё ждёт проверки (преподаватель мог успеть сам)
     const { data: upd } = await admin.from('submissions').update({
-      status, feedback: feedback + NOTE[lang], reviewed_at: new Date().toISOString(),
-      ai_feedback: `**Автопроверка ИИ:** ${status === 'accepted' ? 'принято' : 'на доработку'}. ${json.reason ?? ''}`.trim(),
+      status, feedback: full, reviewed_at: new Date().toISOString(),
+      ai_feedback: `**Автопроверка ИИ:** ${status === 'accepted' ? 'принято' : 'на доработку'}. ${json.reason ?? ''}${improve ? ' Дан промпт для улучшения.' : ''}`.trim(),
       ai_at: new Date().toISOString(),
     }).eq('id', sub.id).eq('status', 'submitted').select('id');
     revalidatePath('/', 'layout');

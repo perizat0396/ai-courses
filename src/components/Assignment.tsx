@@ -73,7 +73,7 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
       {sub?.feedback && (
         <div className="mt-5 rounded-xl bg-white p-4">
           <div className="text-xs font-bold text-ink-soft">{labels.feedback}</div>
-          <p className="mt-1 whitespace-pre-wrap text-sm">{sub.feedback}</p>
+          <Feedback text={sub.feedback} />
         </div>
       )}
       {ai && (aiBusy || aiText) && (
@@ -106,6 +106,33 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
           </div>
         )}
       </form>
+    </div>
+  );
+}
+
+const HEADS = ['Промпт для улучшения (скопируйте в ChatGPT):', 'Жақсартуға арналған промпт (ChatGPT-ке көшіріңіз):'];
+const NOTES = /\n\n— (Отзыв подготовлен ИИ-помощником|Пікірді ЖИ-көмекші дайындады)[^\n]*$/;
+
+/** Отзыв преподавателя/ИИ; готовый промпт для улучшения — отдельным блоком с кнопкой «Копировать». */
+function Feedback({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const head = HEADS.find((h) => text.includes(h));
+  if (!head) return <p className="mt-1 whitespace-pre-wrap text-sm">{text}</p>;
+  const note = text.match(NOTES)?.[0] ?? '';
+  const [before, rest] = text.replace(NOTES, '').split(head);
+  const prompt = (rest ?? '').trim();
+  return (
+    <div className="mt-1 space-y-3 text-sm">
+      <p className="whitespace-pre-wrap">{before.trim()}</p>
+      <div className="rounded-lg border-l-4 border-ink bg-brand-soft/60 p-3">
+        <div className="text-xs font-bold">{head.replace(/\s*\(.*\):$/, '')}</div>
+        <p className="mt-1 whitespace-pre-wrap">{prompt}</p>
+        <button type="button" className="btn-dark btn-sm mt-2"
+          onClick={() => { navigator.clipboard?.writeText(prompt); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+          {copied ? '✓' : '⧉'} {head.startsWith('Промпт') ? (copied ? 'Скопировано' : 'Копировать') : (copied ? 'Көшірілді' : 'Көшіру')}
+        </button>
+      </div>
+      {note && <p className="text-xs text-ink-mute">{note.trim()}</p>}
     </div>
   );
 }

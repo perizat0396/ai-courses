@@ -10,7 +10,7 @@ import { Quiz } from '@/components/Quiz';
 import { Assignment } from '@/components/Assignment';
 import { DoneButton } from '@/components/DoneButton';
 import { AiChat } from '@/components/AiChat';
-import { aiStudentEnabled } from '@/lib/gemini';
+import { aiAutoEnabled, aiStudentEnabled } from '@/lib/gemini';
 import { IconArrowL, IconArrowR, IconCheck, IconFile } from '@/components/Icons';
 
 function fmtSize(b: number | null) {
@@ -110,12 +110,12 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
 
           {task && (
             <Assignment lessonId={id} userId={profile.id} task={task}
-              ai={aiStudentEnabled()}
+              ai={aiStudentEnabled()} auto={aiAutoEnabled()}
               sub={sub ? { body: sub.body, status: sub.status, feedback: sub.feedback, ai_feedback: sub.ai_feedback ?? '', file_url: subFile.url, file_name: subFile.name } : null}
               labels={{
                 assignment: t.assignment, yourAnswer: t.yourAnswer, attach: t.attachFile, send: t.send, sent: t.sent,
                 feedback: t.teacherFeedback, status: sub ? t[`status_${sub.status}`] : '',
-                aiReview: t.aiReview, aiReviewNote: t.aiReviewNote, aiChecking: t.aiChecking, aiRecheck: t.aiRecheck,
+                aiReview: t.aiReview, aiReviewNote: t.aiReviewNote, aiChecking: t.aiChecking, aiRecheck: t.aiRecheck, aiAutoChecking: t.aiAutoChecking,
               }} />
           )}
         </div>

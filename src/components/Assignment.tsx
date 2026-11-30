@@ -6,12 +6,12 @@ import { Markdown } from './Markdown';
 
 type Labels = {
   assignment: string; yourAnswer: string; attach: string; send: string; sent: string; feedback: string; status: string;
-  aiReview: string; aiReviewNote: string; aiChecking: string; aiRecheck: string;
+  aiReview: string; aiReviewNote: string; aiChecking: string; aiRecheck: string; aiAutoChecking?: string;
 };
 type Sub = { body: string; status: string; feedback: string; ai_feedback: string; file_url: string | null; file_name: string | null } | null;
 
-export function Assignment({ lessonId, userId, task, sub, labels, ai }: {
-  lessonId: string; userId: string; task: string; sub: Sub; labels: Labels; ai: boolean;
+export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
+  lessonId: string; userId: string; task: string; sub: Sub; labels: Labels; ai: boolean; auto?: boolean;
 }) {
   const router = useRouter();
   const [body, setBody] = useState(sub?.body ?? '');
@@ -21,6 +21,7 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai }: {
   const locked = sub?.status === 'accepted';
   const [aiText, setAiText] = useState(sub?.ai_feedback ?? '');
   const [aiBusy, setAiBusy] = useState(false);
+  const [autoBusy, setAutoBusy] = useState(false);
 
   async function runAi() {
     setAiBusy(true);
@@ -47,7 +48,13 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai }: {
     if (error) { setMsg(error.message); return; }
     setMsg(labels.sent); setFile(null);
     router.refresh();
-    if (ai) runAi();
+    if (auto) {
+      setAutoBusy(true);
+      try { await fetch('/api/ai/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId }) }); }
+      catch { /* работа остаётся на проверке у преподавателя */ }
+      setAutoBusy(false); setMsg('');
+      router.refresh();
+    } else if (ai) runAi();
   }
 
   return (
@@ -57,6 +64,12 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai }: {
         {sub && <span className={`chip ${sub.status === 'accepted' ? 'bg-green-100 text-green-800' : sub.status === 'needs_work' ? 'bg-ink text-white' : 'bg-white'}`}>{labels.status}</span>}
       </div>
       <div className="mt-4"><Markdown>{task}</Markdown></div>
+      {autoBusy && (
+        <div className="mt-5 flex items-center gap-3 rounded-xl border border-ink/10 bg-white p-4 text-sm">
+          <span className="grid h-7 w-7 shrink-0 animate-pulse place-items-center rounded-full bg-ink text-[9px] font-extrabold text-brand">AI</span>
+          <span className="text-ink-soft">{labels.aiAutoChecking}</span>
+        </div>
+      )}
       {sub?.feedback && (
         <div className="mt-5 rounded-xl bg-white p-4">
           <div className="text-xs font-bold text-ink-soft">{labels.feedback}</div>
@@ -88,7 +101,7 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai }: {
               📎 {file ? file.name : labels.attach}
               <input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </label>
-            <button disabled={busy || (!body.trim() && !file)} className="btn-dark btn-sm">{labels.send}</button>
+            <button disabled={busy || autoBusy || (!body.trim() && !file)} className="btn-dark btn-sm">{labels.send}</button>
             {msg && <span className="text-sm font-semibold">{msg}</span>}
           </div>
         )}

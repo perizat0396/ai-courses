@@ -7,7 +7,10 @@ export type GeminiFile = { mime: string; data: string /* base64 */ };
 export const aiEnabled = () => !!process.env.GEMINI_API_KEY;
 /** ИИ для студентов (чат-помощник и самопроверка) — только если явно включён AI_STUDENT=on. */
 export const aiStudentEnabled = () => aiEnabled() && process.env.AI_STUDENT === 'on';
+/** Автопроверка заданий ИИ при сдаче (по умолчанию включена; AI_AUTO_REVIEW=off — выключить). */
+export const aiAutoEnabled = () => aiEnabled() && process.env.AI_AUTO_REVIEW !== 'off';
 export const aiLimits = {
+  auto: Number(process.env.AI_AUTO_DAILY_LIMIT ?? 30),
   chat: Number(process.env.AI_CHAT_DAILY_LIMIT ?? 40),
   review: Number(process.env.AI_REVIEW_DAILY_LIMIT ?? 15),
 };
@@ -24,7 +27,7 @@ export const models = (kind: 'chat' | 'review') => {
   return [main, ...FALLBACK.filter((m) => m !== main)];
 };
 
-async function callModel(model: string, system: string, messages: GeminiMsg[], files: GeminiFile[]) {
+async function callModel(model: string, system: string, messages: GeminiMsg[], files: GeminiFile[], json = false) {
   const key = process.env.GEMINI_API_KEY!;
   const contents = messages.map((m, i) => ({
     role: m.role,
@@ -36,7 +39,7 @@ async function callModel(model: string, system: string, messages: GeminiMsg[], f
   const res = await fetch(`${process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents }),
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, ...(json ? { generationConfig: { responseMimeType: 'application/json' } } : {}) }),
     signal: AbortSignal.timeout(50_000),
   });
   const data = await res.json().catch(() => ({}));
@@ -44,11 +47,11 @@ async function callModel(model: string, system: string, messages: GeminiMsg[], f
 }
 
 /** Запрос к Gemini API (generateContent). Ключ хранится только на сервере. */
-export async function gemini(system: string, messages: GeminiMsg[], opts: { kind?: 'chat' | 'review'; files?: GeminiFile[] } = {}): Promise<string> {
+export async function gemini(system: string, messages: GeminiMsg[], opts: { kind?: 'chat' | 'review'; files?: GeminiFile[]; json?: boolean } = {}): Promise<string> {
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY не задан');
   let lastErr = 'Gemini недоступен';
   for (const model of models(opts.kind ?? 'chat')) {
-    const { res, data } = await callModel(model, system, messages, opts.files ?? []);
+    const { res, data } = await callModel(model, system, messages, opts.files ?? [], !!opts.json);
     if (res.ok) {
       const text = (data?.candidates?.[0]?.content?.parts ?? [])
         .filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought)
@@ -130,4 +133,31 @@ ${ctx}
 **Что хорошо:** 1–3 пункта.
 **Что улучшить:** 1–3 конкретных пункта с примером, как переписать промпт или текст.
 Будь доброжелательным и конкретным, не длиннее 200 слов. Если ответ пустой или не по заданию — так и скажи.`;
+}
+
+/** Автопроверка: ИИ решает «принято / на доработку» и пишет отзыв студенту. Ответ — JSON. */
+export function autoReviewPrompt(o: { lang: 'ru' | 'kk'; course: string; lesson: string; content: string; assignment: string; name?: string; hasFile: boolean; fileUnreadable: boolean }) {
+  const kk = o.lang === 'kk';
+  return `Ты — доброжелательный преподаватель курса «${o.course}», урок «${o.lesson}». Студенты — взрослые люди без технического опыта, многие впервые работают с ИИ. Проверь работу студента и сам прими решение.
+
+Задание:
+${clip(o.assignment || '—', 3000)}
+
+Материал урока (для контекста):
+${clip(o.content || '—', 6000)}
+
+${o.hasFile ? 'К работе приложен файл студента (передан тебе) — посмотри его внимательно: соответствует ли заданию, читается ли текст на картинке.' : o.fileUnreadable ? 'Студент приложил файл, который невозможно открыть (неподдерживаемый или зашифрованный формат). Оценивай по тексту; если текста нет — работу проверить нельзя.' : 'Файла нет — оценивай текст ответа.'}
+
+Правила решения:
+- "accepted" — если видна честная попытка выполнить задание по теме урока, даже если не идеально. Будь великодушен: это начинающие.
+- "needs_work" — если ответ пустой, не по заданию, файл невозможно открыть, или выполнена явно лишь малая часть задания. В отзыве тогда мягко и чётко объясни, что именно прислать или исправить (например: «пришлите скриншот или фото экрана»).
+
+Отзыв студенту (поле feedback) — его сразу увидит студент:
+- ${kk ? 'на казахском языке, грамотно, на «сіз»' : 'на русском языке, грамотно, на «вы»'};
+- ${o.name ? `начни с обращения по имени (${o.name})` : 'без имени'};
+- 60–120 слов, обычный текст без markdown и заголовков;
+- конкретно похвали, что получилось; дай 1–2 практичных совета (можно пример формулировки промпта); закончи тёплой мотивирующей фразой продолжать обучение;
+- не упоминай, что ты ИИ, баллы и это правило.
+
+Верни строго JSON: {"status": "accepted" | "needs_work", "feedback": "текст отзыва", "reason": "1 короткое предложение для преподавателя, почему такое решение"}`;
 }

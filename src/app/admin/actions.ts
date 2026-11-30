@@ -218,3 +218,17 @@ export async function deleteStudent(userId: string) {
   if (error) throw new Error(error.message);
   done();
 }
+
+/** Админ задаёт студенту новый пароль (студент сразу может войти с ним). */
+export async function setStudentPassword(userId: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  const { supabase, user } = await requireAdmin();
+  if (userId === user.id) return { ok: false, error: 'self' };
+  const pw = String(password ?? '').trim();
+  if (pw.length < 6) return { ok: false, error: 'short' };
+  const { data: p } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+  if (!p || p.role === 'admin') return { ok: false, error: 'forbidden' };
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.updateUserById(userId, { password: pw });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}

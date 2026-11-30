@@ -4,6 +4,7 @@ import { adminLang } from '@/lib/admin-lang';
 import { AccessToggle } from '@/components/admin/AccessToggle';
 import { CreateStudentForm } from '@/components/admin/CreateStudentForm';
 import { ConfirmButton } from '@/components/admin/Confirm';
+import { PasswordButton } from '@/components/admin/PasswordButton';
 import { IconTrash } from '@/components/Icons';
 import { deleteStudent } from '../actions';
 
@@ -64,6 +65,7 @@ export default async function AdminStudents({ searchParams }: { searchParams: Pr
                   return <AccessToggle key={c.id} userId={s.id} courseId={c.id} on={on} label={on ? `${T(c)} · ${d}/${totals.get(c.id) ?? 0}` : T(c)} kk={kk} />;
                 })}
               </div>
+              <PasswordButton userId={s.id} name={s.full_name} email={s.email ?? ''} kk={kk} />
               <form action={deleteStudent.bind(null, s.id)}>
                 <ConfirmButton
                   message={L(`Удалить студента ${s.full_name || s.email}? Аккаунт, доступы и прогресс будут удалены навсегда.`, `${s.full_name || s.email} студентін жою керек пе? Аккаунт, қолжетімділік пен прогресс біржола жойылады.`)}

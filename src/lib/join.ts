@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // QR-коды курсов: код → курс (ищется по названию)
 const JOIN: Record<string, string> = {
   'kumis-ai': '%для начинающих%',
+  'press-ai': '%медиакоммуникац%',
 };
 
 export async function courseByCode(admin: SupabaseClient, code: string): Promise<string | null> {

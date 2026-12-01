@@ -13,7 +13,9 @@ export async function getCourseTree(supabase: SupabaseClient, courseId: string, 
   const tree: ModuleWithLessons[] = (modules ?? []).map((m) => ({
     ...(m as Module),
     lessons: ((lessons ?? []) as Lesson[]).filter((l) => l.module_id === m.id && !(hideDrafts && isDraft(l))),
-  }));
+  }))
+    // студентам не показываем модули, где все уроки скрыты
+    .filter((m) => !hideDrafts || m.lessons.length > 0);
   const flat = tree.flatMap((m) => m.lessons);
   return { course: course as Course | null, tree, flat };
 }

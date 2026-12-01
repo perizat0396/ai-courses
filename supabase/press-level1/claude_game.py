@@ -260,8 +260,8 @@ for G in (N2_RU, N2_KK):
 IL = '/lessons/press/'
 ART = {
   'start': {0: 'welcome', 2: 'logo-rule', 3: 'logo-no-ai'},
-  'formula': {0: 'prompt-what', 1: 'weak-strong', 3: 'f-role', 4: 'f-task', 5: 'f-ctx', 6: 'f-ref', 7: 'f-fmt', 8: 'f-ban', 9: SH + 'claude-questions.jpg', 10: 'template'},
-  'refs': {0: 'ref-what', 1: 'ref-tech', 3: 'reverse1', 4: 'reverse2'},
+  'formula': {0: SH + 'claude-prompt-full.jpg', 1: SH + 'claude-weak-strong.jpg', 3: SH + 'claude-prompt-f-role.jpg', 4: SH + 'claude-prompt-f-task.jpg', 5: SH + 'claude-prompt-f-ctx.jpg', 6: SH + 'claude-prompt-f-ref.jpg', 7: SH + 'claude-prompt-f-fmt.jpg', 8: SH + 'claude-prompt-f-ban.jpg', 9: SH + 'claude-questions.jpg', 10: SH + 'claude-prompt-all.jpg'},
+  'refs': {0: SH + 'ig-vku-grid.jpg', 1: 'ref-tech', 3: 'reverse1', 4: 'reverse2'},
   'what': {0: SH + 'claude-hero.jpg', 2: SH + 'claude-pricing.jpg'},
   'signup': {0: SH + 'claude-login.jpg', 1: 'phone-verify', 2: 'mail-spam'},
   'desktop': {0: SH + 'claude-desktop-card.jpg', 2: 'install'},

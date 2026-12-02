@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { adminLang } from '@/lib/admin-lang';
-import { reviewSubmission } from '../actions';
+import { reviewSubmission, deleteSubmission } from '../actions';
 import { ReviewForm } from '@/components/admin/ReviewForm';
 import { aiEnabled } from '@/lib/gemini';
 
@@ -50,7 +50,7 @@ export default async function AdminSubmissions({ searchParams }: { searchParams:
             </div>
             <p className="mt-4 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl bg-canvas p-4 text-sm">{s.body || '—'}</p>
             {s.url && <a href={s.url} target="_blank" className="mt-3 text-sm font-semibold underline">📎 {s.file_path?.split('/').pop()?.replace(/^\d+_/, '')}</a>}
-            <ReviewForm id={s.id} feedback={s.feedback} aiFeedback={s.ai_feedback ?? ''} aiOn={aiEnabled()} kk={kk} action={reviewSubmission.bind(null, s.id)} />
+            <ReviewForm id={s.id} feedback={s.feedback} aiFeedback={s.ai_feedback ?? ''} aiOn={aiEnabled()} kk={kk} action={reviewSubmission.bind(null, s.id)} onDelete={deleteSubmission.bind(null, s.id)} />
           </div>
         ))}
       </div>

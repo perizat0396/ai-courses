@@ -6,8 +6,8 @@ import { tr } from '@/lib/tr';
 
 type Mode = 'check' | 'feedback' | 'motivate';
 
-export function ReviewForm({ id, feedback, aiFeedback, aiOn, action, kk }: {
-  id: string; feedback: string; aiFeedback: string; aiOn: boolean; action: (f: FormData) => Promise<void>; kk?: boolean;
+export function ReviewForm({ id, feedback, aiFeedback, aiOn, action, onDelete, kk }: {
+  id: string; feedback: string; aiFeedback: string; aiOn: boolean; action: (f: FormData) => Promise<void>; onDelete?: () => Promise<void>; kk?: boolean;
 }) {
   const L = tr(kk);
   const router = useRouter();
@@ -94,6 +94,12 @@ export function ReviewForm({ id, feedback, aiFeedback, aiOn, action, kk }: {
       <div className="flex flex-wrap gap-2">
         <button name="status" value="accepted" className="btn-brand btn-sm">✓ {L('Принять', 'Қабылдау')}</button>
         <button name="status" value="needs_work" className="btn-dark btn-sm">{L('На доработку', 'Пысықтауға')}</button>
+        {onDelete && (
+          <button type="button" className="btn-sm ml-auto text-xs text-red-600 underline"
+            onClick={async () => { if (confirm(L('Удалить этот ответ? Студент сможет отправить задание заново.', 'Бұл жауапты өшіру керек пе? Студент тапсырманы қайта жібере алады.'))) { await onDelete(); router.refresh(); } }}>
+            {L('Удалить ответ', 'Жауапты өшіру')}
+          </button>
+        )}
       </div>
     </form>
   );

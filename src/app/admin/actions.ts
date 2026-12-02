@@ -207,6 +207,15 @@ export async function reviewSubmission(id: string, f: FormData) {
   done();
 }
 
+export async function deleteSubmission(id: string) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { data: sub } = await admin.from('submissions').select('file_path').eq('id', id).maybeSingle();
+  if (sub?.file_path) await admin.storage.from('submissions').remove([sub.file_path]);
+  await admin.from('submissions').delete().eq('id', id);
+  done();
+}
+
 // ---------------- Удаление студента ----------------
 export async function deleteStudent(userId: string) {
   const { supabase, user } = await requireAdmin();

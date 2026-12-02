@@ -86,7 +86,7 @@ MODULES = [('Старт', 'Бастау'), ('Месяц 1. Основы диза
 
 
 def sql(lessons):
-    q = lambda s: '$t$' + s + '$t$'
+    q = lambda s: ('$t$' + s + '$t$') if s else "''"
     out = ['-- Сгенерировано supabase/design/build.py. Курс остаётся скрытым черновиком.',
            'do $$', 'declare c uuid; m uuid;', 'begin',
            "  select id into c from public.courses where title_ru = 'Графический дизайн, SMM-дизайн и ИИ';",

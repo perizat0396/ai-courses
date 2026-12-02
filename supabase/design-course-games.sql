@@ -9,7 +9,7 @@ begin
   insert into public.modules (course_id, title_ru, title_kk, position) values (c, $t$Старт$t$, $t$Бастау$t$, 0) returning id into m;
   insert into public.lessons (module_id, course_id, position, duration_min, title_ru, content_ru, assignment_ru) values (m, c, 0, 30, $t$Старт: как устроен курс и инструменты$t$, $t$Привет! Начинаем с короткой подготовки: как устроен курс, какие инструменты понадобятся, и регистрация в них.
 
-::game /slides/design-start.html$t$, $t$$t$);
+::game /slides/design-start.html$t$, '');
   insert into public.modules (course_id, title_ru, title_kk, position) values (c, $t$Месяц 1. Основы дизайна и инструменты$t$, $t$1-ай. Дизайн негіздері және құралдар$t$, 1) returning id into m;
   insert into public.lessons (module_id, course_id, position, duration_min, title_ru, content_ru, assignment_ru) values (m, c, 0, 360, $t$Неделя 1. Как смотреть на дизайн и первые шаги в Figma$t$, $t$Сначала обучение на скриншотах, потом практика по дням — каждый уровень открывается кнопкой «Далее». В субботу — мини-проект недели: отправь его в форме под игрой.
 
@@ -76,5 +76,5 @@ begin
   insert into public.modules (course_id, title_ru, title_kk, position) values (c, $t$Портфолио и работа$t$, $t$Портфолио және жұмыс$t$, 4) returning id into m;
   insert into public.lessons (module_id, course_id, position, duration_min, title_ru, content_ru, assignment_ru) values (m, c, 0, 30, $t$Портфолио, чек-лист навыков и первые заказы$t$, $t$Финальный урок: собираем портфолио, оцениваем свою работу и проверяем навыки по чек-листу.
 
-::game /slides/design-end.html$t$, $t$$t$);
+::game /slides/design-end.html$t$, '');
 end $$;

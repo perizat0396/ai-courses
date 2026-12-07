@@ -34,3 +34,23 @@ export async function updateMyName(formData: FormData) {
   await supabase.from('profiles').update({ full_name: String(formData.get('full_name') ?? '').trim() }).eq('id', user.id);
   revalidatePath('/', 'layout');
 }
+
+export async function saveSurvey(courseId: string, answers: unknown): Promise<{ ok: boolean; error?: string }> {
+  const { surveyForCourse, cleanAnswers } = await import('@/lib/survey');
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'auth' };
+  const { data: course } = await supabase.from('courses').select('id,title_ru').eq('id', courseId).maybeSingle();
+  const survey = course ? surveyForCourse(course.title_ru as string) : null;
+  if (!survey) return { ok: false, error: 'no survey' };
+  const clean = cleanAnswers(survey, answers);
+  if (!Object.keys(clean).length) return { ok: false, error: 'empty' };
+  const { error } = await supabase.from('survey_responses').upsert(
+    { user_id: user.id, course_id: courseId, answers: { ...clean, _survey: survey.id }, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,course_id' },
+  );
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath('/admin/surveys');
+  return { ok: true };
+}

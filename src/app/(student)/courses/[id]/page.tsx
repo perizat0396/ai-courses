@@ -5,6 +5,8 @@ import { getDict, pick } from '@/lib/i18n';
 import { getCourseTree, getDoneSet, themeClasses } from '@/lib/courses';
 import { IconCheck, IconPlay } from '@/components/Icons';
 import { codeForCourse } from '@/lib/join';
+import { surveyForCourse, type SurveyAnswers } from '@/lib/survey';
+import { SurveyCard } from '@/components/SurveyCard';
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,6 +22,15 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   let n = 0;
   const qr = codeForCourse(course.title_ru);
   const kk = lang === 'kk';
+  const survey = surveyForCourse(course.title_ru);
+  let surveyReady = false;
+  let mine: SurveyAnswers | null = null;
+  if (survey) {
+    // Если таблица опроса ещё не создана (supabase/survey.sql не запущен) — опрос просто не показываем
+    const { data, error } = await supabase.from('survey_responses').select('answers').eq('user_id', profile.id).eq('course_id', course.id).maybeSingle();
+    surveyReady = !error;
+    mine = (data?.answers as SurveyAnswers | undefined) ?? null;
+  }
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -34,6 +45,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           {next && <Link href={`/lessons/${next.id}`} className={th.btn}><IconPlay className="h-4 w-4" />{d ? t.continue : t.start}</Link>}
         </div>
       </div>
+
+      {survey && surveyReady && <SurveyCard courseId={course.id} survey={survey} initial={mine} kk={kk} />}
 
       {qr && (
         <div className="card mt-6 flex flex-col items-center gap-6 p-6 sm:flex-row">

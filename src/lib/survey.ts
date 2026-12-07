@@ -34,7 +34,7 @@ const BEGINNERS: Survey = {
   questions: [
     {
       id: 'like', type: 'one',
-      ru: 'Как вам наш курс?', kk: 'Курсымыз сізге ұнай ма?',
+      ru: 'Как вам курс?', kk: 'Курс сізге ұнай ма?',
       options: [
         { id: 'love', ru: '😍 Очень нравится', kk: '😍 Өте ұнайды' },
         { id: 'good', ru: '🙂 Нравится', kk: '🙂 Ұнайды' },

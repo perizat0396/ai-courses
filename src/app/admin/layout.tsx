@@ -14,6 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: '/admin/courses', label: L('Курсы', 'Курстар'), icon: 'book' },
         { href: '/admin/students', label: L('Студенты', 'Студенттер'), icon: 'users' },
         { href: '/admin/submissions', label: L('Задания', 'Тапсырмалар'), icon: 'inbox', badge: count ?? 0 },
+        { href: '/admin/surveys', label: L('Опросы', 'Сауалнамалар'), icon: 'check' },
       ]}
       switchTo={{ href: '/dashboard', label: L('Режим студента', 'Студент режимі') }}
     >

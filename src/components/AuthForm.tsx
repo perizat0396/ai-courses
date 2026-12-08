@@ -45,6 +45,11 @@ export function AuthForm({ mode, t, code = '' }: { mode: 'login' | 'register'; t
         )}
         <div><label className="label">{t.email}</label><input name="email" type="email" required className="input" autoComplete="email" /></div>
         <div><label className="label">{t.password}</label><input name="password" type="password" required minLength={6} className="input" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></div>
+        {mode === 'login' && (
+          <p className="-mt-1 text-right text-sm">
+            <Link href="/forgot-password" className="font-semibold text-ink underline decoration-brand decoration-2 underline-offset-4">{t.forgotPassword}</Link>
+          </p>
+        )}
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         {info && <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm">{info}</p>}
         <button disabled={busy} className="btn-dark w-full">{mode === 'login' ? t.login : t.createAccount}</button>

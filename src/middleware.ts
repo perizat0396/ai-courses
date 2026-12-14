@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC = ['/login', '/register', '/auth', '/join'];
+const PUBLIC = ['/login', '/register', '/auth', '/join', '/forgot-password'];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

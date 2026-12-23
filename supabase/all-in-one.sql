@@ -135,6 +135,7 @@ create table if not exists public.submissions (
   id           uuid primary key default gen_random_uuid(),
   user_id      uuid not null references public.profiles(id) on delete cascade,
   lesson_id    uuid not null references public.lessons(id) on delete cascade,
+  task         smallint not null default 1,
   body         text not null default '',
   file_path    text,
   status       text not null default 'submitted' check (status in ('submitted','accepted','needs_work')),
@@ -142,7 +143,7 @@ create table if not exists public.submissions (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   reviewed_at  timestamptz,
-  unique (user_id, lesson_id)
+  constraint submissions_user_lesson_task_key unique (user_id, lesson_id, task)
 );
 
 create index if not exists modules_course_idx on public.modules(course_id, position);
@@ -199,18 +200,21 @@ begin
 end $$;
 
 -- Сдача задания студентом (статус всегда сбрасывается на «на проверке»)
-create or replace function public.submit_assignment(p_lesson uuid, p_body text, p_file text)
+create or replace function public.submit_assignment(p_lesson uuid, p_body text, p_file text, p_task int default 1)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null or not public.has_lesson(p_lesson) then
     raise exception 'no access';
   end if;
+  if p_task is null or p_task not between 1 and 9 then
+    raise exception 'bad task';
+  end if;
   if p_file is not null and p_file not like auth.uid()::text || '/%' then
     raise exception 'bad file path';
   end if;
-  insert into public.submissions (user_id, lesson_id, body, file_path)
-  values (auth.uid(), p_lesson, coalesce(p_body, ''), p_file)
-  on conflict (user_id, lesson_id) do update
+  insert into public.submissions (user_id, lesson_id, task, body, file_path)
+  values (auth.uid(), p_lesson, p_task, coalesce(p_body, ''), p_file)
+  on conflict (user_id, lesson_id, task) do update
     set body = excluded.body,
         file_path = coalesce(excluded.file_path, public.submissions.file_path),
         status = 'submitted',
@@ -291,7 +295,7 @@ drop policy if exists p_sub_adm on public.submissions;
 create policy p_sub_adm on public.submissions for update using (public.is_admin()) with check (public.is_admin());
 
 grant execute on function public.submit_quiz(uuid, int[]) to authenticated;
-grant execute on function public.submit_assignment(uuid, text, text) to authenticated;
+grant execute on function public.submit_assignment(uuid, text, text, int) to authenticated;
 
 -- ---------- Хранилище файлов ----------
 -- lesson-files:  <lesson_id>/<файл>          — материалы и видео уроков

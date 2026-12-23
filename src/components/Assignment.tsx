@@ -7,12 +7,19 @@ import { Markdown } from './Markdown';
 type Labels = {
   assignment: string; yourAnswer: string; attach: string; send: string; sent: string; feedback: string; status: string;
   aiReview: string; aiReviewNote: string; aiChecking: string; aiRecheck: string; aiAutoChecking?: string;
+  upload?: string; uploadHint?: string; uploading?: string; replaceFile?: string; tooBig?: string;
 };
 type Sub = { body: string; status: string; feedback: string; ai_feedback: string; file_url: string | null; file_name: string | null } | null;
 
-export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
+export type AssignmentProps = {
   lessonId: string; userId: string; task: string; sub: Sub; labels: Labels; ai: boolean; auto?: boolean;
-}) {
+  /** Номер задания, если в уроке их несколько: своя форма с крупным местом для файла. */
+  taskNo?: number;
+};
+
+const MAX_MB = 50;
+
+export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, taskNo }: AssignmentProps) {
   const router = useRouter();
   const [body, setBody] = useState(sub?.body ?? '');
   const [file, setFile] = useState<File | null>(null);
@@ -23,10 +30,16 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
   const [aiBusy, setAiBusy] = useState(false);
   const [autoBusy, setAutoBusy] = useState(false);
 
+  function choose(f?: File) {
+    if (!f) return;
+    const big = f.size > MAX_MB * 1024 * 1024;
+    setMsg(big ? labels.tooBig ?? '' : ''); setFile(big ? null : f);
+  }
+
   async function runAi() {
     setAiBusy(true);
     try {
-      const res = await fetch('/api/ai/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId }) });
+      const res = await fetch('/api/ai/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId, task: taskNo }) });
       const data = await res.json();
       if (res.ok) setAiText(data.text); else setMsg(data.error || 'AI error');
     } finally { setAiBusy(false); }
@@ -43,14 +56,14 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
       const { error } = await supabase.storage.from('submissions').upload(path, file);
       if (error) { setMsg(error.message); setBusy(false); return; }
     }
-    const { error } = await supabase.rpc('submit_assignment', { p_lesson: lessonId, p_body: body, p_file: path });
+    const { error } = await supabase.rpc('submit_assignment', { p_lesson: lessonId, p_body: body, p_file: path, ...(taskNo ? { p_task: taskNo } : {}) });
     setBusy(false);
     if (error) { setMsg(error.message); return; }
     setMsg(labels.sent); setFile(null);
     router.refresh();
     if (auto) {
       setAutoBusy(true);
-      try { await fetch('/api/ai/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId }) }); }
+      try { await fetch('/api/ai/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId, task: taskNo }) }); }
       catch { /* работа остаётся на проверке у преподавателя */ }
       setAutoBusy(false); setMsg('');
       router.refresh();
@@ -92,16 +105,26 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto }: {
         </div>
       )}
       <form onSubmit={send} className="mt-5 space-y-3">
+        {taskNo && !locked && (
+          <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files?.[0]); }}
+            className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-ink/30 bg-white px-4 py-7 text-center transition focus-within:border-ink hover:border-ink">
+            <span className="max-w-full break-words text-base font-bold">📎 {file ? file.name : sub?.file_url ? labels.replaceFile : labels.upload}</span>
+            <span className="text-xs text-ink-mute">{labels.uploadHint}</span>
+            <input type="file" accept="image/*,video/*,application/pdf" className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
+          </label>
+        )}
         <label className="label">{labels.yourAnswer}</label>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} disabled={locked} className="input bg-white" />
+        {taskNo ? <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} disabled={locked} aria-label={labels.yourAnswer} className="input bg-white" /> : <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} disabled={locked} className="input bg-white" />}
         {sub?.file_url && <a href={sub.file_url} target="_blank" className="block text-sm font-semibold underline">📎 {sub.file_name}</a>}
         {!locked && (
           <div className="flex flex-wrap items-center gap-3">
-            <label className="btn-ghost btn-sm cursor-pointer bg-white">
-              📎 {file ? file.name : labels.attach}
-              <input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            </label>
-            <button disabled={busy || autoBusy || (!body.trim() && !file)} className="btn-dark btn-sm">{labels.send}</button>
+            {!taskNo && (
+              <label className="btn-ghost btn-sm cursor-pointer bg-white">
+                📎 {file ? file.name : labels.attach}
+                <input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              </label>
+            )}
+            <button disabled={busy || autoBusy || (!body.trim() && !file)} className="btn-dark btn-sm">{busy && file && labels.uploading ? labels.uploading : labels.send}</button>
             {msg && <span className="text-sm font-semibold">{msg}</span>}
           </div>
         )}

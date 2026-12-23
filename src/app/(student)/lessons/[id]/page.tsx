@@ -8,6 +8,8 @@ import { Video } from '@/components/Video';
 import { Markdown } from '@/components/Markdown';
 import { Quiz } from '@/components/Quiz';
 import { Assignment } from '@/components/Assignment';
+import { Assignments } from '@/components/Assignments';
+import { splitTasks, type LessonTask } from '@/lib/tasks';
 import { DoneButton } from '@/components/DoneButton';
 import { AiChat } from '@/components/AiChat';
 import { aiAutoEnabled, aiStudentEnabled } from '@/lib/gemini';
@@ -39,7 +41,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
     supabase.from('lesson_files').select('*').eq('lesson_id', id).order('created_at'),
     supabase.from('quiz_questions').select('*').eq('lesson_id', id).order('position').order('id'),
     supabase.from('quiz_attempts').select('score,total').eq('lesson_id', id).eq('user_id', profile.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('submissions').select('*').eq('lesson_id', id).eq('user_id', profile.id).maybeSingle(),
+    supabase.from('submissions').select('*').eq('lesson_id', id).eq('user_id', profile.id),
   ]);
 
   const files = (filesRaw ?? []) as LessonFile[];
@@ -60,16 +62,30 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
     id: q.id, question: pick(q, 'question', lang), options: pickArr(q, 'options', lang),
   }));
 
-  const sub = subRaw as Submission | null;
-  let subFile: { url: string | null; name: string | null } = { url: null, name: null };
-  if (sub?.file_path) {
-    const { data } = await supabase.storage.from('submissions').createSignedUrl(sub.file_path, 3600);
-    subFile = { url: data?.signedUrl ?? null, name: sub.file_path.split('/').pop()?.replace(/^\d+_/, '') ?? null };
-  }
+  const subs = await Promise.all(((subRaw ?? []) as Submission[]).map(async (s) => {
+    if (!s.file_path) return { ...s, file_url: null, file_name: null };
+    const { data } = await supabase.storage.from('submissions').createSignedUrl(s.file_path, 3600);
+    return { ...s, file_url: data?.signedUrl ?? null, file_name: s.file_path.split('/').pop()?.replace(/^\d+_/, '') ?? null };
+  }));
 
   const content = pick(lesson, 'content', lang);
   const task = pick(lesson, 'assignment', lang);
+  const tasks = splitTasks(task);
   const isDone = done.has(id);
+
+  const assignmentProps = (x: LessonTask) => {
+    const sub = subs.find((s) => (s.task ?? 1) === x.n);
+    return {
+      lessonId: id, userId: profile.id, task: x.text, ai: aiStudentEnabled(), auto: aiAutoEnabled(),
+      sub: sub ? { body: sub.body, status: sub.status, feedback: sub.feedback, ai_feedback: sub.ai_feedback ?? '', file_url: sub.file_url, file_name: sub.file_name } : null,
+      labels: {
+        assignment: x.title || t.assignment, yourAnswer: x.title ? t.yourPrompt : t.yourAnswer, attach: t.attachFile, send: t.send, sent: t.sent,
+        feedback: t.teacherFeedback, status: sub ? t[`status_${sub.status}`] : '',
+        aiReview: t.aiReview, aiReviewNote: t.aiReviewNote, aiChecking: t.aiChecking, aiRecheck: t.aiRecheck, aiAutoChecking: t.aiAutoChecking,
+        upload: t.uploadResult, uploadHint: t.uploadHint, uploading: t.uploading, replaceFile: t.replaceFile, tooBig: t.fileTooBig,
+      },
+    };
+  };
 
   return (
     <div className="grid gap-10 xl:grid-cols-[1fr_300px]">
@@ -108,16 +124,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
               labels={{ quiz: t.quiz, check: t.checkAnswers, again: t.tryAgain, result: t.result }} />
           )}
 
-          {task && (
-            <Assignment lessonId={id} userId={profile.id} task={task}
-              ai={aiStudentEnabled()} auto={aiAutoEnabled()}
-              sub={sub ? { body: sub.body, status: sub.status, feedback: sub.feedback, ai_feedback: sub.ai_feedback ?? '', file_url: subFile.url, file_name: subFile.name } : null}
-              labels={{
-                assignment: t.assignment, yourAnswer: t.yourAnswer, attach: t.attachFile, send: t.send, sent: t.sent,
-                feedback: t.teacherFeedback, status: sub ? t[`status_${sub.status}`] : '',
-                aiReview: t.aiReview, aiReviewNote: t.aiReviewNote, aiChecking: t.aiChecking, aiRecheck: t.aiRecheck, aiAutoChecking: t.aiAutoChecking,
-              }} />
-          )}
+          {tasks.length > 1 ? <Assignments items={tasks.map((x) => ({ ...assignmentProps(x), taskNo: x.n }))} />
+            : tasks.length === 1 && <Assignment {...assignmentProps(tasks[0])} />}
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">

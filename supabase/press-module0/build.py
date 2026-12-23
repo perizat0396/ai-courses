@@ -21,7 +21,8 @@ def gal(dl, *x): return {"t": "gal", "dl": dl, "items": [list(t) for t in x]}
 def link(href, label): return {"t": "dl", "href": href, "label": label, "dl": False}
 def dl(href, label): return {"t": "dl", "href": href, "label": label, "dl": True}
 def task(i, label): return {"t": "task", "id": i, "label": label}
-def lv(id, part, icon, title, *blocks): return {"id": id, "part": part, "icon": icon, "title": title, "blocks": list(blocks)}
+# hw — номер задания: под этой страницей урок показывает форму для загрузки результата.
+def lv(id, part, icon, title, *blocks, hw=0): return {"id": id, "part": part, "icon": icon, "title": title, "hw": hw, "blocks": list(blocks)}
 
 # ------------------------------------------------------------------ RU
 # Короткий урок: три страницы, минимум текста (пожелание автора курса).
@@ -29,7 +30,7 @@ CHAT = '<a href="https://chatgpt.com" target="_blank" rel="noopener"><b>ChatGPT<
 RU_UI = dict(title="Модуль 0. Генерация изображений с ИИ", hero="Картинки с ИИ по референсу",
   eyebrow="Модуль 0 · практика", finalTitle="Готово!",
   finalText="Две картинки сделаны.", level="Страница", next="Дальше",
-  homework="Соберите обе картинки и промты в один PDF и отправьте в форме под уроком.")
+  homework="Проверьте, что обе картинки загружены: формы ниже.")
 RU = [
  lv('example', 'Практика', 'sparkle', 'Пример: афиша курса',
   gal('', [P + 'ref-afisha-3.jpg', 'Референс'], [P + 'afisha-gotovo.jpg', 'Результат']),
@@ -42,7 +43,8 @@ RU = [
         'Загрузите его и фото человека в ' + CHAT + '.',
         'Напишите свой промт: кого и с чем поздравляем. Например, победа студента или защита докторанта.'),
   info('Нет фото? Возьмите фото известного актёра.'),
-  task('g1', 'Поздравление готово')),
+  info('Загрузите картинку и промт в форму под этой страницей.', 'pen'),
+  task('g1', 'Поздравление готово'), hw=1),
  lv('poster', 'Практика', 'cal', 'Задание 2. Афиша',
   gal('Скачать', [P + 'ref-afisha-1.jpg', 'Референс А'], [P + 'ref-afisha-2.jpg', 'Референс Б'], [P + 'ref-afisha-3.jpg', 'Референс В']),
   steps('Скачайте один референс.',
@@ -51,14 +53,15 @@ RU = [
         'Добавьте логотип университета.'),
   dl('/brand/vku-logo-white.png', 'Белый логотип'),
   dl('/brand/vku-logo-blue.png', 'Синий логотип'),
-  task('p1', 'Афиша готова')),
+  info('Загрузите картинку и промт в форму под этой страницей.', 'pen'),
+  task('p1', 'Афиша готова'), hw=2),
 ]
 
 # ------------------------------------------------------------------ KK
 KK_UI = dict(title="0-модуль. ЖИ көмегімен сурет жасау", hero="Референс бойынша ЖИ суреттері",
   eyebrow="0-модуль · практика", finalTitle="Дайын!",
   finalText="Екі сурет жасалды.", level="Бет", next="Келесі",
-  homework="Екі суретті және промттарды бір PDF файлға жинап, сабақ астындағы форма арқылы жіберіңіз.")
+  homework="Екі суреттің де жүктелгенін тексеріңіз: формалар төменде.")
 KK = [
  lv('example', 'Практика', 'sparkle', 'Мысал: курс афишасы',
   gal('', [P + 'ref-afisha-3.jpg', 'Референс'], [P + 'afisha-gotovo.jpg', 'Нәтиже']),
@@ -71,7 +74,8 @@ KK = [
         'Оны және адамның фотосын ' + CHAT + ' құралына салыңыз.',
         'Өз промтыңызды жазыңыз: кімді және немен құттықтаймыз. Мысалы, студенттің жеңісі немесе докторанттың қорғауы.'),
   info('Фото жоқ па? Белгілі актёрдің фотосын алыңыз.'),
-  task('g1', 'Құттықтау дайын')),
+  info('Сурет пен промтты осы беттің астындағы формаға жүктеңіз.', 'pen'),
+  task('g1', 'Құттықтау дайын'), hw=1),
  lv('poster', 'Практика', 'cal', '2-тапсырма. Афиша',
   gal('Жүктеу', [P + 'ref-afisha-1.jpg', 'А референсі'], [P + 'ref-afisha-2.jpg', 'Ә референсі'], [P + 'ref-afisha-3.jpg', 'Б референсі']),
   steps('Бір референсті жүктеп алыңыз.',
@@ -80,7 +84,8 @@ KK = [
         'Университет логотипін қосыңыз.'),
   dl('/brand/vku-logo-white.png', 'Ақ логотип'),
   dl('/brand/vku-logo-blue.png', 'Көк логотип'),
-  task('p1', 'Афиша дайын')),
+  info('Сурет пен промтты осы беттің астындағы формаға жүктеңіз.', 'pen'),
+  task('p1', 'Афиша дайын'), hw=2),
 ]
 
 CSS = ('.gal:has(img[src*="/press0/"]){grid-template-columns:repeat(auto-fit,minmax(220px,300px));justify-content:center}'
@@ -94,6 +99,10 @@ CSS = ('.gal:has(img[src*="/press0/"]){grid-template-columns:repeat(auto-fit,min
 PATCH = [
     ("function screens(l){const out=[];let cur=null;l.blocks.forEach(b=>{if(!cur||b.t==='h'){cur=[b];out.push(cur)}else cur.push(b)});", "function screens(l){const out=[l.blocks];"),
     ('<a class="dl" href="${g[0]}" download target="_blank" rel="noopener">${ic(\'down\')} ${esc(b.dl)}</a></figure>', '${b.dl?`<a class="dl" href="${g[0]}" download target="_blank" rel="noopener">${ic(\'down\')} ${esc(b.dl)}</a>`:\'\'}</figure>'),
+    # Урок показывает под страницей форму её задания (см. src/components/Assignments.tsx).
+    ("function go(i,st){if(!open(i))return;", "let HW='all';const hw=n=>{HW=n;try{parent.postMessage({aiGameTask:n},location.origin)}catch(e){}};addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.aiGameAsk)hw(HW)});\nfunction go(i,st){if(!open(i))return;hw(L[i].hw||0);"),
+    ("function map(){", "function map(){hw('all');"),
+    ("function final(){if(!L.every((_,i)=>done(i)))return map();", "function final(){if(!L.every((_,i)=>done(i)))return map();hw('all');"),
     ("go(S.cur,S.step||0);else map();ready=true", "go(S.cur,S.step||0);else go(0);ready=true"),
 ]
 

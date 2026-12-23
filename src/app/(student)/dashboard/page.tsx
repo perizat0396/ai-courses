@@ -1,3 +1,4 @@
+import { taskTitle } from '@/lib/tasks';
 import { isDraft } from '@/lib/draft';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
@@ -28,8 +29,8 @@ export default async function Dashboard() {
   const done = await getDoneSet(supabase, profile.id);
 
   const { data: subsRaw } = await supabase
-    .from('submissions').select('*, lessons(title_ru,title_kk)').eq('user_id', profile.id).order('updated_at', { ascending: false }).limit(5);
-  const subs = (subsRaw ?? []) as (Submission & { lessons: { title_ru: string; title_kk: string } })[];
+    .from('submissions').select('*, lessons(title_ru,title_kk,assignment_ru,assignment_kk)').eq('user_id', profile.id).order('updated_at', { ascending: false }).limit(5);
+  const subs = (subsRaw ?? []) as (Submission & { lessons: { title_ru: string; title_kk: string; assignment_ru: string; assignment_kk: string } })[];
 
   const firstName = (profile.full_name || '').split(' ')[0];
   const next = lessons.find((l) => !done.has(l.id));
@@ -104,6 +105,7 @@ export default async function Dashboard() {
                   <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-brand bg-white" />
                   <Link href={`/lessons/${s.lesson_id}`} className={`block rounded-2xl p-4 ${s.status === 'needs_work' ? 'bg-brand' : 'bg-canvas'}`}>
                     <div className="text-sm font-bold">{pick(s.lessons, 'title', lang)}</div>
+                    {taskTitle(pick(s.lessons, 'assignment', lang), s.task ?? 1) && <div className="mt-0.5 text-xs">{taskTitle(pick(s.lessons, 'assignment', lang), s.task ?? 1)}</div>}
                     <div className="mt-1 text-xs font-semibold text-ink-soft">{t[`status_${s.status}`]}</div>
                     {s.feedback && <p className="mt-2 line-clamp-2 text-xs">{s.feedback}</p>}
                   </Link>

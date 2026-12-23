@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { aiAutoEnabled, aiLimits, autoReviewPrompt, gemini, type GeminiFile } from '@/lib/gemini';
 import { getLang, pick } from '@/lib/i18n';
+import { splitTasks, taskText } from '@/lib/tasks';
 
 export const maxDuration = 60;
 
@@ -21,13 +22,13 @@ export async function POST(req: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const body = await req.json().catch(() => null) as { lessonId?: string } | null;
+  const body = await req.json().catch(() => null) as { lessonId?: string; task?: number } | null;
   if (!body?.lessonId) return NextResponse.json({ error: 'bad request' }, { status: 400 });
 
   // Только своя, только что сданная работа
   const { data: sub } = await supabase.from('submissions')
-    .select('id,user_id,body,lesson_id,status,file_path,profiles(full_name)')
-    .eq('lesson_id', body.lessonId).eq('user_id', user.id).maybeSingle();
+    .select('id,user_id,body,lesson_id,task,status,file_path,profiles(full_name)')
+    .eq('lesson_id', body.lessonId).eq('user_id', user.id).eq('task', Number(body.task) || 1).maybeSingle();
   if (!sub) return NextResponse.json({ error: 'not found' }, { status: 404 });
   if (sub.status !== 'submitted') return NextResponse.json({ skipped: 'not pending', status: sub.status });
 
@@ -37,6 +38,12 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   const { data: lesson } = await admin.from('lessons').select('*, courses(title_ru,title_kk)').eq('id', sub.lesson_id).single();
   if (!lesson) return NextResponse.json({ error: 'lesson not found' }, { status: 404 });
+
+  // Видео и ссылки на Диск ИИ открыть не может: такую работу смотрит преподаватель
+  const multi = splitTasks(lesson.assignment_ru ?? '').length > 1;
+  if (/\.(mp4|mov|webm|m4v|avi|mkv)$/i.test(sub.file_path || '') || (multi && !sub.file_path && /https?:\/\//.test(sub.body || ''))) {
+    return NextResponse.json({ skipped: 'for teacher' });
+  }
 
   const files: GeminiFile[] = [];
   let fileUnreadable = false;
@@ -63,7 +70,7 @@ export async function POST(req: Request) {
         course: pick(lesson.courses ?? {}, 'title', lang),
         lesson: pick(lesson, 'title', lang),
         content: pick(lesson, 'content', lang),
-        assignment: pick(lesson, 'assignment', lang),
+        assignment: taskText(pick(lesson, 'assignment', lang), sub.task),
       }),
       [{ role: 'user', text: `Ответ студента:\n\n${(sub.body || '(текста нет)').slice(0, 8000)}` }],
       { kind: 'review', files, json: true },

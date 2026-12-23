@@ -14,6 +14,6 @@ export type QuizQuestion = {
   options_ru: string[]; options_kk: string[]; position: number;
 };
 export type Submission = {
-  id: string; user_id: string; lesson_id: string; body: string; file_path: string | null;
+  id: string; user_id: string; lesson_id: string; task?: number; body: string; file_path: string | null;
   status: 'submitted' | 'accepted' | 'needs_work'; feedback: string; updated_at: string; ai_feedback?: string;
 };

@@ -4,6 +4,7 @@ import { adminLang } from '@/lib/admin-lang';
 import { reviewSubmission, deleteSubmission } from '../actions';
 import { ReviewForm } from '@/components/admin/ReviewForm';
 import { aiEnabled } from '@/lib/gemini';
+import { taskTitle } from '@/lib/tasks';
 
 const LABEL = { submitted: ['На проверке', 'Тексерілуде'], needs_work: ['На доработке', 'Пысықтауда'], accepted: ['Принятые', 'Қабылданғандар'] } as const;
 
@@ -14,20 +15,22 @@ export default async function AdminSubmissions({ searchParams }: { searchParams:
   const { kk, L, T } = await adminLang();
   const { data } = await supabase
     .from('submissions')
-    .select('*, profiles(full_name,email), lessons(title_ru, title_kk, courses(title_ru, title_kk))')
+    .select('*, profiles(full_name,email), lessons(title_ru, title_kk, assignment_ru, assignment_kk, courses(title_ru, title_kk))')
     .eq('status', status)
     .order('updated_at', { ascending: status === 'submitted' })
     .limit(100);
   const subs = (data ?? []) as {
-    id: string; body: string; file_path: string | null; feedback: string; ai_feedback: string; updated_at: string; lesson_id: string;
+    id: string; task?: number; body: string; file_path: string | null; feedback: string; ai_feedback: string; updated_at: string; lesson_id: string;
     profiles: { full_name: string; email: string } | null;
-    lessons: { title_ru: string; title_kk: string; courses: { title_ru: string; title_kk: string } | null } | null;
+    lessons: { title_ru: string; title_kk: string; assignment_ru: string; assignment_kk: string; courses: { title_ru: string; title_kk: string } | null } | null;
   }[];
   const withFiles = await Promise.all(subs.map(async (s) => {
     if (!s.file_path) return { ...s, url: null as string | null };
     const { data } = await supabase.storage.from('submissions').createSignedUrl(s.file_path, 3600);
     return { ...s, url: data?.signedUrl ?? null };
   }));
+
+  const title = (s: (typeof subs)[number]) => taskTitle((kk && s.lessons?.assignment_kk) || s.lessons?.assignment_ru || '', s.task ?? 1);
 
   return (
     <div className="space-y-6">
@@ -45,6 +48,7 @@ export default async function AdminSubmissions({ searchParams }: { searchParams:
               <div>
                 <div className="text-sm font-bold">{s.profiles?.full_name || s.profiles?.email}</div>
                 <div className="text-xs text-ink-mute">{T(s.lessons?.courses)} · <Link href={`/admin/lessons/${s.lesson_id}`} className="underline">{T(s.lessons)}</Link></div>
+                {title(s) && <div className="mt-1 text-sm font-semibold">{title(s)}</div>}
               </div>
               <span className="text-xs text-ink-mute">{new Date(s.updated_at).toLocaleString(kk ? 'kk-KZ' : 'ru-RU', { dateStyle: 'short', timeStyle: 'short' })}</span>
             </div>

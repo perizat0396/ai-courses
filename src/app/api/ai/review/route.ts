@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { aiEnabled, aiStudentEnabled, aiLimits, gemini, reviewPrompt, type GeminiFile, type ReviewMode } from '@/lib/gemini';
 import { getDict, getLang, pick } from '@/lib/i18n';
+import { taskText } from '@/lib/tasks';
 
 export const maxDuration = 60;
 
@@ -26,13 +27,13 @@ export async function POST(req: Request) {
   const isAdmin = me?.role === 'admin';
   if (!isAdmin && !aiStudentEnabled()) return NextResponse.json({ error: t.aiOff }, { status: 503 });
 
-  const body = await req.json().catch(() => null) as { submissionId?: string; lessonId?: string; mode?: ReviewMode; lang?: 'ru' | 'kk' } | null;
+  const body = await req.json().catch(() => null) as { submissionId?: string; lessonId?: string; task?: number; mode?: ReviewMode; lang?: 'ru' | 'kk' } | null;
   if (!body?.submissionId && !body?.lessonId) return NextResponse.json({ error: 'bad request' }, { status: 400 });
   const mode: ReviewMode = isAdmin && body.mode && MODES.includes(body.mode) ? body.mode : 'check';
 
   // RLS: студент видит только свои ответы, админ — все
-  let q = supabase.from('submissions').select('id,user_id,body,lesson_id,status,file_path,profiles(full_name)');
-  q = body.submissionId ? q.eq('id', body.submissionId) : q.eq('lesson_id', body.lessonId!).eq('user_id', user.id);
+  let q = supabase.from('submissions').select('id,user_id,body,lesson_id,task,status,file_path,profiles(full_name)');
+  q = body.submissionId ? q.eq('id', body.submissionId) : q.eq('lesson_id', body.lessonId!).eq('user_id', user.id).eq('task', Number(body.task) || 1);
   const { data: sub } = await q.maybeSingle();
   if (!sub) return NextResponse.json({ error: 'not found' }, { status: 404 });
   if (sub.status === 'accepted' && sub.user_id === user.id) return NextResponse.json({ error: 'already accepted' }, { status: 400 });
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
         course: pick(lesson.courses ?? {}, 'title', lang),
         lesson: pick(lesson, 'title', lang),
         content: pick(lesson, 'content', lang),
-        assignment: pick(lesson, 'assignment', lang),
+        assignment: taskText(pick(lesson, 'assignment', lang), sub.task),
       }),
       [{ role: 'user', text: `Ответ студента:\n\n${(sub.body || '(текста нет)').slice(0, 8000)}` }],
       { kind: 'review', files },

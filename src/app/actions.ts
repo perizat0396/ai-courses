@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { hasResult, splitTasks } from '@/lib/tasks';
 
 export async function setLang(lang: 'ru' | 'kk') {
   (await cookies()).set('lang', lang, { path: '/', maxAge: 60 * 60 * 24 * 365 });
@@ -20,6 +21,13 @@ export async function toggleLessonDone(lessonId: string, done: boolean) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
   if (done) {
+    // несколько заданий в уроке: результат каждого обязателен
+    const [{ data: lesson }, { data: subs }] = await Promise.all([
+      supabase.from('lessons').select('assignment_ru').eq('id', lessonId).maybeSingle(),
+      supabase.from('submissions').select('*').eq('lesson_id', lessonId).eq('user_id', user.id),
+    ]);
+    const tasks = splitTasks(lesson?.assignment_ru ?? '');
+    if (tasks.length > 1 && tasks.some((x) => !(subs ?? []).some((s) => s.task === x.n && hasResult(s)))) return;
     await supabase.from('lesson_progress').upsert({ user_id: user.id, lesson_id: lessonId });
   } else {
     await supabase.from('lesson_progress').delete().eq('user_id', user.id).eq('lesson_id', lessonId);

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
+import { autoReview, submitWork, tooBig } from '@/lib/submit';
 import { Markdown } from './Markdown';
 
 type Labels = {
@@ -17,8 +17,6 @@ export type AssignmentProps = {
   taskNo?: number;
 };
 
-const MAX_MB = 50;
-
 export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, taskNo }: AssignmentProps) {
   const router = useRouter();
   const [body, setBody] = useState(sub?.body ?? '');
@@ -32,7 +30,7 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, task
 
   function choose(f?: File) {
     if (!f) return;
-    const big = f.size > MAX_MB * 1024 * 1024;
+    const big = tooBig(f);
     setMsg(big ? labels.tooBig ?? '' : ''); setFile(big ? null : f);
   }
 
@@ -48,22 +46,14 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, task
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setMsg('');
-    const supabase = createClient();
-    let path: string | null = null;
-    if (file) {
-      const safe = file.name.replace(/[^\w.\-]+/g, '_');
-      path = `${userId}/${lessonId}/${Date.now()}_${safe}`;
-      const { error } = await supabase.storage.from('submissions').upload(path, file);
-      if (error) { setMsg(error.message); setBusy(false); return; }
-    }
-    const { error } = await supabase.rpc('submit_assignment', { p_lesson: lessonId, p_body: body, p_file: path, ...(taskNo ? { p_task: taskNo } : {}) });
+    const error = await submitWork({ lessonId, userId, body, file, task: taskNo });
     setBusy(false);
-    if (error) { setMsg(error.message); return; }
+    if (error) { setMsg(error); return; }
     setMsg(labels.sent); setFile(null);
     router.refresh();
     if (auto) {
       setAutoBusy(true);
-      try { await fetch('/api/ai/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId, task: taskNo }) }); }
+      try { await autoReview(lessonId, taskNo); }
       catch { /* работа остаётся на проверке у преподавателя */ }
       setAutoBusy(false); setMsg('');
       router.refresh();
@@ -124,7 +114,7 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, task
                 <input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             )}
-            <button disabled={busy || autoBusy || (!body.trim() && !file)} className="btn-dark btn-sm">{busy && file && labels.uploading ? labels.uploading : labels.send}</button>
+            <button disabled={busy || autoBusy || (taskNo ? !file && !sub?.file_url && !/https?:\/\//.test(body) : !body.trim() && !file)} className="btn-dark btn-sm">{busy && file && labels.uploading ? labels.uploading : labels.send}</button>
             {msg && <span className="text-sm font-semibold">{msg}</span>}
           </div>
         )}
@@ -136,17 +126,22 @@ export function Assignment({ lessonId, userId, task, sub, labels, ai, auto, task
 const HEADS = ['Промпт для улучшения (скопируйте в ChatGPT):', 'Жақсартуға арналған промпт (ChatGPT-ке көшіріңіз):'];
 const NOTES = /\n\n— (Отзыв подготовлен ИИ-помощником|Пікірді ЖИ-көмекші дайындады)[^\n]*$/;
 
+/** Отзыв разбирается на текст, готовый промпт для улучшения и приписку. */
+export function parseFeedback(text: string) {
+  const head = HEADS.find((h) => text.includes(h));
+  if (!head) return { text, head: '', prompt: '', note: '' };
+  const [before, rest] = text.replace(NOTES, '').split(head);
+  return { text: before.trim(), head, prompt: (rest ?? '').trim(), note: (text.match(NOTES)?.[0] ?? '').trim() };
+}
+
 /** Отзыв преподавателя/ИИ; готовый промпт для улучшения — отдельным блоком с кнопкой «Копировать». */
 function Feedback({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
-  const head = HEADS.find((h) => text.includes(h));
+  const { text: before, head, prompt, note } = parseFeedback(text);
   if (!head) return <p className="mt-1 whitespace-pre-wrap text-sm">{text}</p>;
-  const note = text.match(NOTES)?.[0] ?? '';
-  const [before, rest] = text.replace(NOTES, '').split(head);
-  const prompt = (rest ?? '').trim();
   return (
     <div className="mt-1 space-y-3 text-sm">
-      <p className="whitespace-pre-wrap">{before.trim()}</p>
+      <p className="whitespace-pre-wrap">{before}</p>
       <div className="rounded-lg border-l-4 border-ink bg-brand-soft/60 p-3">
         <div className="text-xs font-bold">{head.replace(/\s*\(.*\):$/, '')}</div>
         <p className="mt-1 whitespace-pre-wrap">{prompt}</p>
@@ -155,7 +150,7 @@ function Feedback({ text }: { text: string }) {
           {copied ? '✓' : '⧉'} {head.startsWith('Промпт') ? (copied ? 'Скопировано' : 'Копировать') : (copied ? 'Көшірілді' : 'Көшіру')}
         </button>
       </div>
-      {note && <p className="text-xs text-ink-mute">{note.trim()}</p>}
+      {note && <p className="text-xs text-ink-mute">{note}</p>}
     </div>
   );
 }

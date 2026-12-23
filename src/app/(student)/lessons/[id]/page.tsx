@@ -9,7 +9,7 @@ import { Markdown } from '@/components/Markdown';
 import { Quiz } from '@/components/Quiz';
 import { Assignment } from '@/components/Assignment';
 import { Assignments } from '@/components/Assignments';
-import { splitTasks, type LessonTask } from '@/lib/tasks';
+import { hasResult, splitTasks, type LessonTask } from '@/lib/tasks';
 import { DoneButton } from '@/components/DoneButton';
 import { AiChat } from '@/components/AiChat';
 import { aiAutoEnabled, aiStudentEnabled } from '@/lib/gemini';
@@ -71,6 +71,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const content = pick(lesson, 'content', lang);
   const task = pick(lesson, 'assignment', lang);
   const tasks = splitTasks(task);
+  // в уроке с несколькими заданиями результат каждого обязателен
+  const missing = tasks.length > 1 && tasks.some((x) => !subs.some((s) => (s.task ?? 1) === x.n && hasResult(s)));
   const isDone = done.has(id);
 
   const assignmentProps = (x: LessonTask) => {
@@ -124,13 +126,13 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
               labels={{ quiz: t.quiz, check: t.checkAnswers, again: t.tryAgain, result: t.result }} />
           )}
 
-          {tasks.length > 1 ? <Assignments items={tasks.map((x) => ({ ...assignmentProps(x), taskNo: x.n }))} />
+          {tasks.length > 1 ? <Assignments hasGame={/^::game\s/m.test(content)} items={tasks.map((x) => ({ ...assignmentProps(x), taskNo: x.n }))} />
             : tasks.length === 1 && <Assignment {...assignmentProps(tasks[0])} />}
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
           {prev ? <Link href={`/lessons/${prev.id}`} className="btn-ghost"><IconArrowL className="h-4 w-4" />{t.prev}</Link> : <span />}
-          <DoneButton lessonId={id} done={isDone} labels={{ mark: t.markDone, done: t.done }} />
+          <DoneButton lessonId={id} done={isDone} blocked={missing ? t.uploadFirst : ''} labels={{ mark: t.markDone, done: t.done }} />
           {next ? <Link href={`/lessons/${next.id}`} className="btn-brand">{t.next}<IconArrowR className="h-4 w-4" /></Link> : <span />}
         </div>
       </article>

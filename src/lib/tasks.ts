@@ -17,5 +17,8 @@ export function taskText(md: string, n: number): string {
   return t ? [t.title, t.text].filter(Boolean).join('\n\n') : md;
 }
 
+/** Результат сдан: есть файл или ссылка на него (для файлов больше 50 МБ). */
+export const hasResult = (s: { body: string; file_path: string | null }) => !!s.file_path || /https?:\/\//.test(s.body);
+
 /** Название задания; пусто, если задание в уроке одно. */
 export const taskTitle = (md: string, n: number) => splitTasks(md).find((x) => x.n === n)?.title ?? '';

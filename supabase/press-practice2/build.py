@@ -90,7 +90,7 @@ def shot(name, cap, mx, *labels):
 RU_UI = dict(title="Практика 2. Мультик и видео в Google Flow", hero="Мультик и видео с ИИ",
   eyebrow="Практика 2", finalTitle="Готово!", finalText="Все три работы сделаны.", level="Страница", next="Дальше",
   homework="Все три работы отправлены. Отзыв появится там, где вы загрузили работу.",
-  step="Окошко", asg="Задание")
+  asg="Задание")
 RU = [
  lv('where', 'image', 'Где что во Flow',
   p('<b>Google Flow</b> это сайт Google, где ИИ по вашему описанию рисует картинки и делает из них видео со звуком.'),
@@ -201,7 +201,7 @@ RU = [
 KK_UI = dict(title="2-практика. Google Flow: мультфильм және бейне", hero="ЖИ көмегімен мультфильм және бейне",
   eyebrow="2-практика", finalTitle="Дайын!", finalText="Үш жұмыс та жасалды.", level="Бет", next="Келесі",
   homework="Үш жұмыс та жіберілді. Пікір жұмысты жүктеген жерде шығады.",
-  step="Терезе", asg="Тапсырма")
+  asg="Тапсырма")
 KK = [
  lv('where', 'image', 'Flow ішінде не қайда',
   p('<b>Google Flow</b> — Google сайты. Мұнда ЖИ сіздің сипаттамаңыз бойынша сурет салып, олардан дыбысы бар бейне жасайды.'),
@@ -347,10 +347,11 @@ shape = lambda ls: [(l['id'], l['icon'], [b['t'] for b in l['blocks']]) for l in
 assert shape(RU) == shape(KK), 'RU и KK различаются по структуре'
 # Окошки: win делит страницу, загрузка держит «Дальше» только в своём окошке; задание открыто всегда.
 WIN = [
+    ("${esc(T.step)} ${STEP+1} / ${SC.length}", "${STEP+1} / ${SC.length}"),
     ("function screens(l){const out=[l.blocks];", "function screens(l){const out=[[]];l.blocks.forEach(b=>b.t==='win'?out.push([]):out[out.length-1].push(b));"),
     ("L[S.cur].blocks.some(b=>b.t==='up')){const ok=upOk(L[S.cur]);", "screens(L[S.cur])[STEP].some(b=>b.t==='up')){const ok=upOk({blocks:screens(L[S.cur])[STEP]});"),
     ("open=i=>i===0||done(i-1);", "open=i=>i===0||i===L.length-1||done(i-1);"),
-    ("<i class=\"${k===STEP?'on':k<STEP?'ok':''}\"></i>", "<button class=\"${k===STEP?'on':k<STEP?'ok':''}\" ${k===STEP?'aria-current=\"step\"':''} aria-label=\"${esc(T.step)} ${k+1}\" onclick=\"go(${i},${k})\"></button>"),
+    ("<i class=\"${k===STEP?'on':k<STEP?'ok':''}\"></i>", "<button class=\"${k===STEP?'on':k<STEP?'ok':''}\" ${k===STEP?'aria-current=\"step\"':''} aria-label=\"${k+1} / ${SC.length}\" onclick=\"go(${i},${k})\"></button>"),
     ("${esc(T.level)} ${i+1} / ${L.length} · ${esc(l.part)}", "${esc(i===L.length-1?T.asg:l.part)}"),
     ("app.innerHTML=hero()+'<div style=\"height:14px\"></div>'+h;window.tries=0", "if(i<L.length-1)h+=`<button class=\"asg\" onclick=\"go(${L.length-1})\"><span class=\"ai\">${ic('pen')}</span><span><b>${esc(T.asg)}</b><small>${esc(L[L.length-1].title)}</small></span>${ic('arrow')}</button>`;\n app.innerHTML=h;window.tries=0"),
 ]
